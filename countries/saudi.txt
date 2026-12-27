@@ -2,6 +2,6 @@
 #profile-update-interval: 1
 #subscription-userinfo: upload=0; download=0; total=0; expire=0
 #profile-web-page-url: https://github.com/pirlokhaled/fast-vpn-sub
-vless://a08a6704-b6c0-4893-bdf2-da13f935e58f@185.253.118.245:443?encryption=none&flow=xtls-rprx-vision&fp=&pbk=kZW07oEpyKVyNC17AFRYRxpBNMIl4dvg0cke2jWVdmw&security=reality&sid=cd62f7ddf72a2dcc&sni=www.ubuntu.com&type=tcp#%F0%9F%87%B8%F0%9F%87%A6%20Saudi%20Arabia%20%2301%20%28114ms%29
-vless://418e46e0-288d-46d2-9d81-fcc8474ab52c@130.94.57.31:443?allowInsecure=1&flow=xtls-rprx-vision&fp=chrome&pbk=c3LqBd6Y42puabvL9Q3IPxGSwhxUke-Mmn9VqlN3ZSc&security=reality&sid=e268aaad66c7383e&sni=www.ubuntu.com&type=tcp#%F0%9F%87%B8%F0%9F%87%A6%20Saudi%20Arabia%20%2302%20%28188ms%29
+vless://a08a6704-b6c0-4893-bdf2-da13f935e58f@185.253.118.245:443?encryption=none&flow=xtls-rprx-vision&fp=&pbk=kZW07oEpyKVyNC17AFRYRxpBNMIl4dvg0cke2jWVdmw&security=reality&sid=cd62f7ddf72a2dcc&sni=www.ubuntu.com&type=tcp#%F0%9F%87%B8%F0%9F%87%A6%20Saudi%20Arabia%20%2301%20%28167ms%29
+vless://418e46e0-288d-46d2-9d81-fcc8474ab52c@130.94.57.31:443?allowInsecure=1&flow=xtls-rprx-vision&fp=chrome&pbk=c3LqBd6Y42puabvL9Q3IPxGSwhxUke-Mmn9VqlN3ZSc&security=reality&sid=e268aaad66c7383e&sni=www.ubuntu.com&type=tcp#%F0%9F%87%B8%F0%9F%87%A6%20Saudi%20Arabia%20%2302%20%28213ms%29
 vless://6338c01a-310e-42c3-bf4f-2a20e161054b@213.165.56.102:443?security=reality&encryption=none&pbk=A_bQLZE6D32TJUdAf9doQTPaTUXyJjPXLSklplG4V1g&headerType=none&type=tcp&flow=xtls-rprx-vision&sni=freede.aiage.work&sid=57e7977c9011061c#%F0%9F%87%B8%F0%9F%87%A6%20Saudi%20Arabia%20%2303
