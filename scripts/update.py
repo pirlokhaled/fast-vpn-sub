@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Aggregate, deduplicate, rank, and publish fast V2Ray/Hiddify VPN configs.
+"""Aggregate, strictly filter (encrypted + L3-verified), stability-probe, and publish
+a lean, high-reliability V2Ray/Hiddify VPN subscription.
 
 Uses only the Python 3 standard library so GitHub Actions needs no extra packages.
 """
@@ -26,8 +27,12 @@ REPO_URL = f"https://github.com/{REPO_SLUG}"
 SCHEMES = ("vless://", "vmess://", "trojan://", "ss://", "hysteria2://", "hy2://", "tuic://")
 UDP_SCHEMES = {"hysteria2", "hy2", "tuic"}
 
+SECURE_LIST_URL = "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/secure/configs.txt"
+FAST_LIST_URL = "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/fast/configs.txt"
+
 FETCH_TIMEOUT = 20
-TCP_TIMEOUT = 2.5
+TCP_TIMEOUT = 2.0
+TCP_RETRY_DELAY = 0.2
 MAX_WORKERS = 50
 MIN_TOTAL_CONFIGS = 10
 PRIORITY_MIN_PAD = 3
@@ -50,8 +55,8 @@ class Node:
     host: str
     port: int
     rank: int
+    quality_tier: int = 2  # 0: fast+secure, 1: secure, 2: encrypted fallback
     latency_ms: float | None = None
-    measured_ms: int | None = None
 
     @property
     def dedup_key(self) -> tuple[str, str, int]:
@@ -64,7 +69,7 @@ PRIORITY_BUCKETS: tuple[Bucket, ...] = (
         key="egypt",
         label="🇪🇬 Egypt",
         arabic_name="مصر",
-        cap=20,
+        cap=10,
         priority=True,
         urls=(
             "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/Egypt.txt",
@@ -74,7 +79,7 @@ PRIORITY_BUCKETS: tuple[Bucket, ...] = (
         key="saudi",
         label="🇸🇦 Saudi Arabia",
         arabic_name="السعودية",
-        cap=20,
+        cap=8,
         priority=True,
         urls=(
             "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/Saudi_Arabia.txt",
@@ -86,44 +91,11 @@ PRIORITY_BUCKETS: tuple[Bucket, ...] = (
         key="uae",
         label="🇦🇪 UAE",
         arabic_name="الإمارات",
-        cap=15,
+        cap=5,
         priority=True,
         urls=(
             "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/United_Arab_Emirates.txt",
             "https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/country/AE/v2ray-base64-0001.txt",
-            "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/Countries/United_Arab_Emirates.txt",
-        ),
-    ),
-    Bucket(
-        key="bahrain",
-        label="🇧🇭 Bahrain",
-        arabic_name="البحرين",
-        cap=5,
-        priority=True,
-        urls=(
-            "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/Bahrain.txt",
-            "https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/country/BH/v2ray-base64-0001.txt",
-        ),
-    ),
-    Bucket(
-        key="kuwait",
-        label="🇰🇼 Kuwait",
-        arabic_name="الكويت",
-        cap=5,
-        priority=True,
-        urls=(
-            "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/Kuwait.txt",
-        ),
-    ),
-    Bucket(
-        key="oman",
-        label="🇴🇲 Oman",
-        arabic_name="عُمان",
-        cap=5,
-        priority=True,
-        urls=(
-            "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/Oman.txt",
-            "https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/country/OM/v2ray-base64-0001.txt",
         ),
     ),
 )
@@ -132,7 +104,7 @@ TOP_FAST_BUCKET = Bucket(
     key="top_fast",
     label="⚡ Fast",
     arabic_name="الأسرع عالمياً",
-    cap=25,
+    cap=10,
     priority=False,
     urls=(
         "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/top100.txt",
@@ -144,40 +116,37 @@ GLOBAL_BUCKETS: tuple[Bucket, ...] = (
         key="germany",
         label="🇩🇪 Germany",
         arabic_name="ألمانيا",
-        cap=15,
+        cap=8,
         priority=False,
         urls=(
             "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/Germany.txt",
-            "https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/country/DE/v2ray-base64-0001.txt",
         ),
     ),
     Bucket(
         key="netherlands",
         label="🇳🇱 Netherlands",
         arabic_name="هولندا",
-        cap=15,
+        cap=6,
         priority=False,
         urls=(
             "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/The_Netherlands.txt",
-            "https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/country/NL/v2ray-base64-0001.txt",
         ),
     ),
     Bucket(
         key="uk",
         label="🇬🇧 UK",
         arabic_name="بريطانيا",
-        cap=12,
+        cap=5,
         priority=False,
         urls=(
             "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/United_Kingdom.txt",
-            "https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/country/GB/v2ray-base64-0001.txt",
         ),
     ),
     Bucket(
         key="france",
         label="🇫🇷 France",
         arabic_name="فرنسا",
-        cap=12,
+        cap=5,
         priority=False,
         urls=(
             "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/France.txt",
@@ -187,72 +156,30 @@ GLOBAL_BUCKETS: tuple[Bucket, ...] = (
         key="turkey",
         label="🇹🇷 Turkey",
         arabic_name="تركيا",
-        cap=10,
+        cap=5,
         priority=False,
         urls=(
             "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/Turkey.txt",
-            "https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/country/TR/v2ray-base64-0001.txt",
-        ),
-    ),
-    Bucket(
-        key="singapore",
-        label="🇸🇬 Singapore",
-        arabic_name="سنغافورة",
-        cap=10,
-        priority=False,
-        urls=(
-            "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/Singapore.txt",
-            "https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/country/SG/v2ray-base64-0001.txt",
         ),
     ),
     Bucket(
         key="usa",
         label="🇺🇸 USA",
         arabic_name="أمريكا",
-        cap=15,
+        cap=5,
         priority=False,
         urls=(
             "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/United_States.txt",
         ),
     ),
     Bucket(
-        key="switzerland",
-        label="🇨🇭 Switzerland",
-        arabic_name="سويسرا",
-        cap=8,
+        key="singapore",
+        label="🇸🇬 Singapore",
+        arabic_name="سنغافورة",
+        cap=4,
         priority=False,
         urls=(
-            "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/Switzerland.txt",
-        ),
-    ),
-    Bucket(
-        key="sweden",
-        label="🇸🇪 Sweden",
-        arabic_name="السويد",
-        cap=8,
-        priority=False,
-        urls=(
-            "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/Sweden.txt",
-        ),
-    ),
-    Bucket(
-        key="canada",
-        label="🇨🇦 Canada",
-        arabic_name="كندا",
-        cap=8,
-        priority=False,
-        urls=(
-            "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/Canada.txt",
-        ),
-    ),
-    Bucket(
-        key="japan",
-        label="🇯🇵 Japan",
-        arabic_name="اليابان",
-        cap=8,
-        priority=False,
-        urls=(
-            "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/Japan.txt",
+            "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/Countries/Singapore.txt",
         ),
     ),
 )
@@ -278,7 +205,7 @@ def b64_decode_padded(data: str) -> bytes | None:
 def fetch_url(url: str) -> str:
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "fast-vpn-sub/1.0 (+https://github.com/pirlokhaled/fast-vpn-sub)"},
+        headers={"User-Agent": "fast-vpn-sub/2.0 (+https://github.com/pirlokhaled/fast-vpn-sub)"},
     )
     try:
         with urllib.request.urlopen(req, timeout=FETCH_TIMEOUT) as resp:
@@ -369,9 +296,7 @@ def extract_endpoint(uri: str) -> tuple[str, str, int] | None:
         no_frag = remainder.split("#", 1)[0]
         no_query = no_frag.split("?", 1)[0].strip()
         if "@" in no_query:
-            hostport = no_query.rsplit("@", 1)[1]
-            # Strip trailing slash if present (e.g., plugin path formatting)
-            hostport = hostport.split("/", 1)[0]
+            hostport = no_query.rsplit("@", 1)[1].split("/", 1)[0]
             parsed = _parse_host_port(hostport)
             if parsed is None:
                 return None
@@ -399,11 +324,58 @@ def extract_endpoint(uri: str) -> tuple[str, str, int] | None:
     return scheme, host, port
 
 
+def endpoint_key(scheme: str, host: str, port: int) -> tuple[str, str, int]:
+    norm_scheme = "hysteria2" if scheme == "hy2" else scheme
+    return (norm_scheme, host.lower().strip("[]"), port)
+
+
+def load_endpoint_set(url: str) -> set[tuple[str, str, int]]:
+    body = fetch_url(url)
+    keys: set[tuple[str, str, int]] = set()
+    for uri in parse_uris(body):
+        ep = extract_endpoint(uri)
+        if ep is not None:
+            keys.add(endpoint_key(*ep))
+    return keys
+
+
+def is_encrypted_node(scheme: str, uri: str) -> bool:
+    if scheme in UDP_SCHEMES:
+        return True
+    if scheme == "ss":
+        return False
+    if scheme == "trojan":
+        try:
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(uri).query)
+            security = [v.lower() for v in query.get("security", [])]
+            return "none" not in security
+        except ValueError:
+            return False
+    if scheme == "vless":
+        try:
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(uri).query)
+            security = {v.lower() for v in query.get("security", [])}
+            return bool(security & {"reality", "tls"})
+        except ValueError:
+            return False
+    if scheme == "vmess":
+        payload = uri.split("://", 1)[1].split("#", 1)[0].strip()
+        decoded = b64_decode_padded(payload)
+        if decoded is None:
+            return False
+        try:
+            obj = json.loads(decoded.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return False
+        return isinstance(obj, dict) and str(obj.get("tls", "")).lower() == "tls"
+    return False
+
+
 def protocol_rank(scheme: str, uri: str) -> int:
     if scheme == "vless":
         try:
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(uri).query)
-            security = [v.lower() for v in query.get("security", [])]
+            security = {v.lower() for v in query.get("security", [])}
             if "reality" in security:
                 return 0
         except ValueError:
@@ -415,8 +387,6 @@ def protocol_rank(scheme: str, uri: str) -> int:
         return 3
     if scheme == "vmess":
         return 4
-    if scheme == "ss":
-        return 5
     return 6
 
 
@@ -430,13 +400,25 @@ def has_direct_tcp_egress() -> bool:
     return False
 
 
-def probe_tcp(node: Node) -> float | None:
+def _tcp_once(host: str, port: int) -> float | None:
     start = time.monotonic()
     try:
-        with socket.create_connection((node.host, node.port), timeout=TCP_TIMEOUT):
+        with socket.create_connection((host, port), timeout=TCP_TIMEOUT):
             return (time.monotonic() - start) * 1000.0
     except OSError:
         return None
+
+
+def probe_tcp_stable(node: Node) -> float | None:
+    """Require two consecutive successful TCP connects to drop flaky endpoints."""
+    r1 = _tcp_once(node.host, node.port)
+    if r1 is None:
+        return None
+    time.sleep(TCP_RETRY_DELAY)
+    r2 = _tcp_once(node.host, node.port)
+    if r2 is None:
+        return None
+    return max(r1, r2)
 
 
 def relabel_uri(node: Node, label: str) -> str:
@@ -473,36 +455,39 @@ def select_nodes(bucket: Bucket, candidates: list[Node], tcp_enabled: bool) -> l
     if not candidates:
         return []
 
-    candidates.sort(key=lambda n: n.rank)
+    candidates.sort(key=lambda n: (n.quality_tier, n.rank))
 
     if not tcp_enabled:
         return candidates[: bucket.cap]
 
-    # Probe all candidates for priority Arab countries; bound probing for huge global lists.
-    probe_pool = candidates if bucket.priority else candidates[: max(bucket.cap * 10, 120)]
+    probe_pool = candidates if bucket.priority else candidates[: max(bucket.cap * 10, 80)]
     passed: list[Node] = []
     tcp_candidates: list[Node] = []
 
     for node in probe_pool:
         if node.scheme in UDP_SCHEMES:
             node.latency_ms = 150.0
-            node.measured_ms = None
             passed.append(node)
         else:
             tcp_candidates.append(node)
 
     if tcp_candidates:
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
-            futures = {executor.submit(probe_tcp, node): node for node in tcp_candidates}
+            futures = {executor.submit(probe_tcp_stable, node): node for node in tcp_candidates}
             for fut in as_completed(futures):
                 latency = fut.result()
                 if latency is not None:
                     node = futures[fut]
                     node.latency_ms = latency
-                    node.measured_ms = max(1, round(latency))
                     passed.append(node)
 
-    passed.sort(key=lambda n: (n.rank, n.latency_ms if n.latency_ms is not None else 9999.0))
+    passed.sort(
+        key=lambda n: (
+            n.quality_tier,
+            n.rank,
+            n.latency_ms if n.latency_ms is not None else 9999.0,
+        )
+    )
     selected = passed[: bucket.cap]
 
     if bucket.priority and len(selected) < PRIORITY_MIN_PAD:
@@ -530,24 +515,24 @@ def render_readme(
         rows.append(f"| {bucket.label} ({bucket.arabic_name}) | {count} |")
 
     probe_note_ar = (
-        "تم فحص الاتصال الفعلي (TCP) وترتيب السيرفرات حسب البروتوكول والأسرع استجابة."
+        "سيرفرات مشفّرة فقط (Reality / TLS / Hysteria2) + تصفية `secure`/`fast` + فحص استقرار TCP مزدوج (جولتان)."
         if tcp_enabled
-        else "تم الترتيب حسب سرعة البروتوكول (VLESS Reality / Hysteria2 / TUIC أولاً)."
+        else "سيرفرات مشفّرة فقط (Reality / TLS / Hysteria2) + تصفية `secure`/`fast`."
     )
     probe_note_en = (
-        "TCP reachability probed and sorted by protocol rank + lowest latency."
+        "Encrypted-only (Reality / TLS / Hysteria2), filtered via 0xRadikal `secure`/`fast`, plus two-round TCP stability check."
         if tcp_enabled
-        else "Sorted by protocol rank (VLESS Reality / Hysteria2 / TUIC first)."
+        else "Encrypted-only (Reality / TLS / Hysteria2), filtered via 0xRadikal `secure`/`fast`."
     )
 
     table = "\n".join(rows)
     return f"""# Fast VPN Subscription (`fast-vpn-sub`)
 
-اشتراك مجاني ومفتوح المصدر لتطبيق **Hiddify** وبرامج **V2Ray / sing-box**، يتحدث تلقائياً **كل ساعة** عبر GitHub Actions، مع أولوية لمصر 🇪🇬 والسعودية 🇸🇦 ودول الخليج، بالإضافة لأسرع السيرفرات العالمية.
+اشتراك خفيف ومشفّر بالكامل لتطبيق **Hiddify** وبرامج **V2Ray / sing-box**، يتحدث تلقائياً **كل 30 دقيقة** عبر GitHub Actions، مع أولوية لمصر 🇪🇬 والسعودية 🇸🇦 والإمارات 🇦🇪، بالإضافة لأسرع وأثبت السيرفرات العالمية فقط (بدون أي سيرفرات `Not secure` أو `SS`).
 
 - **آخر تحديث (UTC):** `{updated_at}`
 - **إجمالي السيرفرات:** `{total_count}`
-- **حالة الفحص:** {probe_note_ar}
+- **معيار الجودة:** {probe_note_ar}
 
 ---
 
@@ -555,16 +540,15 @@ def render_readme(
 
 | القائمة | الرابط |
 |---|---|
-| **الرابط الشامل (كل الدول — مستحسن)** | `{RAW_BASE}/sub.txt` |
-| **نسخة Base64 لبرامج V2Ray الصارمة** | `{RAW_BASE}/sub_base64.txt` |
-| **🇪🇬 مصر فقط** | `{RAW_BASE}/countries/egypt.txt` |
+| **الرابط الشامل (كل الدول — خفيف ومنتقى)** | `{RAW_BASE}/sub.txt` |
+| **🇪🇬 مصر فقط (مضمونة بدون نوم Top 5)** | `{RAW_BASE}/countries/egypt.txt` |
 | **🇸🇦 السعودية فقط** | `{RAW_BASE}/countries/saudi.txt` |
+| **نسخة Base64 لبرامج V2Ray الصارمة** | `{RAW_BASE}/sub_base64.txt` |
 
-### طريقة التشغيل على Hiddify
-1. انسخ الرابط الشامل بالأعلى.
-2. افتح تطبيق **Hiddify** واضغط **`+`** ← **إضافة من الحافظة (Add from Clipboard)**.
-3. من إعدادات البروفايل فعّل **Auto Update** كل ساعة (`1` hour).
-4. اضغط اتصال واختر الدولة التي تريدها من تبويب **Proxies**.
+### نصائح مهمة داخل Hiddify
+1. بعد التحديث، اضغط على زر **`🔄`** بجانب البروفايل لسحب أحدث السيرفرات النظيفة.
+2. إذا لم تظهر مصر بسبب ميزة **Top 5** في Hiddify، اضغط **`🌐 Region ▼`** واختر **Egypt**، أو أضف رابط `countries/egypt.txt` كبروفايل مستقل لتظهر كل سيرفرات مصر أمامك دائماً.
+3. اضغط مطوّلاً (**Long press**) على سيرفر أخضر سريع من نوع **`VLESS · TCP · REALITY`** لتثبيته (**Pin**) ومنع التقطيع.
 
 ---
 
@@ -578,13 +562,13 @@ def render_readme(
 
 ## English Overview
 
-Auto-updating V2Ray / Hiddify subscription prioritizing Egypt, Saudi Arabia, Gulf neighbors, and high-speed global servers. Refreshed hourly via GitHub Actions.
+Lean, encrypted-only V2Ray / Hiddify subscription prioritizing Egypt, Saudi Arabia, UAE, and top stable global hubs. Refreshed every **30 minutes** via GitHub Actions.
 
 - **Main subscription:** `{RAW_BASE}/sub.txt`
-- **Base64 subscription:** `{RAW_BASE}/sub_base64.txt`
 - **Egypt only:** `{RAW_BASE}/countries/egypt.txt`
 - **Saudi Arabia only:** `{RAW_BASE}/countries/saudi.txt`
-- **Check mode:** {probe_note_en}
+- **Base64 subscription:** `{RAW_BASE}/sub_base64.txt`
+- **Quality gate:** {probe_note_en}
 
 > **Security note:** Public free servers are best for general browsing and apps. Avoid using them for sensitive banking or password logins.
 """
@@ -595,12 +579,19 @@ def main() -> int:
     tcp_enabled = has_direct_tcp_egress()
     print(f"[info] direct TCP egress available: {tcp_enabled}")
 
+    secure_set = load_endpoint_set(SECURE_LIST_URL)
+    fast_set = load_endpoint_set(FAST_LIST_URL)
+    print(f"[info] loaded filter sets: secure={len(secure_set)}, fast={len(fast_set)}")
+
     seen_keys: set[tuple[str, str, int]] = set()
     selected_by_key: dict[str, list[Node]] = {}
 
     for bucket in FETCH_ORDER:
         bucket_seen: set[tuple[str, str, int]] = set()
         candidates: list[Node] = []
+        skipped_insecure = 0
+        skipped_unverified = 0
+
         for url in bucket.urls:
             body = fetch_url(url)
             if not body:
@@ -610,24 +601,48 @@ def main() -> int:
                 if ep is None:
                     continue
                 scheme, host, port = ep
-                node = Node(
-                    uri=uri,
-                    scheme=scheme,
-                    host=host,
-                    port=port,
-                    rank=protocol_rank(scheme, uri),
-                )
-                key = node.dedup_key
+                if not is_encrypted_node(scheme, uri):
+                    skipped_insecure += 1
+                    continue
+
+                key = endpoint_key(scheme, host, port)
                 if key in seen_keys or key in bucket_seen:
                     continue
+
+                in_secure = key in secure_set
+                in_fast = key in fast_set
+                if not bucket.priority and secure_set and not in_secure:
+                    skipped_unverified += 1
+                    continue
+
+                if in_secure and in_fast:
+                    tier = 0
+                elif in_secure:
+                    tier = 1
+                else:
+                    tier = 2
+
                 bucket_seen.add(key)
-                candidates.append(node)
+                candidates.append(
+                    Node(
+                        uri=uri,
+                        scheme=scheme,
+                        host=host,
+                        port=port,
+                        rank=protocol_rank(scheme, uri),
+                        quality_tier=tier,
+                    )
+                )
 
         selected = select_nodes(bucket, candidates, tcp_enabled)
         for node in selected:
             seen_keys.add(node.dedup_key)
         selected_by_key[bucket.key] = selected
-        print(f"[info] {bucket.key}: {len(candidates)} unique candidates -> {len(selected)} selected")
+        print(
+            f"[info] {bucket.key}: {len(candidates)} clean candidates "
+            f"(dropped insecure={skipped_insecure}, non-secure-set={skipped_unverified}) "
+            f"-> {len(selected)} selected"
+        )
 
     relabeled_by_key: dict[str, list[str]] = {}
     all_uris: list[str] = []
@@ -636,8 +651,6 @@ def main() -> int:
         lines: list[str] = []
         for idx, node in enumerate(selected_by_key.get(bucket.key, []), start=1):
             label = f"{bucket.label} #{idx:02d}"
-            if node.measured_ms is not None:
-                label = f"{label} ({node.measured_ms}ms)"
             lines.append(relabel_uri(node, label))
         relabeled_by_key[bucket.key] = lines
         all_uris.extend(lines)
@@ -677,7 +690,7 @@ def main() -> int:
     readme = render_readme(selected_by_key, updated_at, tcp_enabled, len(all_uris))
     (repo_root / "README.md").write_text(readme, encoding="utf-8")
 
-    print(f"[ok] wrote {len(all_uris)} configs (egypt={len(egypt_lines)}, saudi={len(saudi_lines)})")
+    print(f"[ok] wrote {len(all_uris)} encrypted configs (egypt={len(egypt_lines)}, saudi={len(saudi_lines)})")
     return 0
 
 

@@ -1,10 +1,10 @@
 # Fast VPN Subscription (`fast-vpn-sub`)
 
-اشتراك مجاني ومفتوح المصدر لتطبيق **Hiddify** وبرامج **V2Ray / sing-box**، يتحدث تلقائياً **كل ساعة** عبر GitHub Actions، مع أولوية لمصر 🇪🇬 والسعودية 🇸🇦 ودول الخليج، بالإضافة لأسرع السيرفرات العالمية.
+اشتراك خفيف ومشفّر بالكامل لتطبيق **Hiddify** وبرامج **V2Ray / sing-box**، يتحدث تلقائياً **كل 30 دقيقة** عبر GitHub Actions، مع أولوية لمصر 🇪🇬 والسعودية 🇸🇦 والإمارات 🇦🇪، بالإضافة لأسرع وأثبت السيرفرات العالمية فقط (بدون أي سيرفرات `Not secure` أو `SS`).
 
-- **آخر تحديث (UTC):** `2026-12-27 09:17:24 UTC`
-- **إجمالي السيرفرات:** `173`
-- **حالة الفحص:** تم فحص الاتصال الفعلي (TCP) وترتيب السيرفرات حسب البروتوكول والأسرع استجابة.
+- **آخر تحديث (UTC):** `2026-12-27 09:38:27 UTC`
+- **إجمالي السيرفرات:** `62`
+- **معيار الجودة:** سيرفرات مشفّرة فقط (Reality / TLS / Hysteria2) + تصفية `secure`/`fast` + فحص استقرار TCP مزدوج (جولتان).
 
 ---
 
@@ -12,16 +12,15 @@
 
 | القائمة | الرابط |
 |---|---|
-| **الرابط الشامل (كل الدول — مستحسن)** | `https://raw.githubusercontent.com/pirlokhaled/fast-vpn-sub/main/sub.txt` |
-| **نسخة Base64 لبرامج V2Ray الصارمة** | `https://raw.githubusercontent.com/pirlokhaled/fast-vpn-sub/main/sub_base64.txt` |
-| **🇪🇬 مصر فقط** | `https://raw.githubusercontent.com/pirlokhaled/fast-vpn-sub/main/countries/egypt.txt` |
+| **الرابط الشامل (كل الدول — خفيف ومنتقى)** | `https://raw.githubusercontent.com/pirlokhaled/fast-vpn-sub/main/sub.txt` |
+| **🇪🇬 مصر فقط (مضمونة بدون نوم Top 5)** | `https://raw.githubusercontent.com/pirlokhaled/fast-vpn-sub/main/countries/egypt.txt` |
 | **🇸🇦 السعودية فقط** | `https://raw.githubusercontent.com/pirlokhaled/fast-vpn-sub/main/countries/saudi.txt` |
+| **نسخة Base64 لبرامج V2Ray الصارمة** | `https://raw.githubusercontent.com/pirlokhaled/fast-vpn-sub/main/sub_base64.txt` |
 
-### طريقة التشغيل على Hiddify
-1. انسخ الرابط الشامل بالأعلى.
-2. افتح تطبيق **Hiddify** واضغط **`+`** ← **إضافة من الحافظة (Add from Clipboard)**.
-3. من إعدادات البروفايل فعّل **Auto Update** كل ساعة (`1` hour).
-4. اضغط اتصال واختر الدولة التي تريدها من تبويب **Proxies**.
+### نصائح مهمة داخل Hiddify
+1. بعد التحديث، اضغط على زر **`🔄`** بجانب البروفايل لسحب أحدث السيرفرات النظيفة.
+2. إذا لم تظهر مصر بسبب ميزة **Top 5** في Hiddify، اضغط **`🌐 Region ▼`** واختر **Egypt**، أو أضف رابط `countries/egypt.txt` كبروفايل مستقل لتظهر كل سيرفرات مصر أمامك دائماً.
+3. اضغط مطوّلاً (**Long press**) على سيرفر أخضر سريع من نوع **`VLESS · TCP · REALITY`** لتثبيته (**Pin**) ومنع التقطيع.
 
 ---
 
@@ -31,33 +30,26 @@
 |---|---:|
 | 🇪🇬 Egypt (مصر) | 6 |
 | 🇸🇦 Saudi Arabia (السعودية) | 3 |
-| 🇦🇪 UAE (الإمارات) | 15 |
-| 🇧🇭 Bahrain (البحرين) | 1 |
-| 🇰🇼 Kuwait (الكويت) | 1 |
-| 🇴🇲 Oman (عُمان) | 1 |
-| ⚡ Fast (الأسرع عالمياً) | 25 |
-| 🇩🇪 Germany (ألمانيا) | 15 |
-| 🇳🇱 Netherlands (هولندا) | 15 |
-| 🇬🇧 UK (بريطانيا) | 12 |
-| 🇫🇷 France (فرنسا) | 12 |
-| 🇹🇷 Turkey (تركيا) | 10 |
-| 🇸🇬 Singapore (سنغافورة) | 10 |
-| 🇺🇸 USA (أمريكا) | 15 |
-| 🇨🇭 Switzerland (سويسرا) | 8 |
-| 🇸🇪 Sweden (السويد) | 8 |
-| 🇨🇦 Canada (كندا) | 8 |
-| 🇯🇵 Japan (اليابان) | 8 |
+| 🇦🇪 UAE (الإمارات) | 5 |
+| ⚡ Fast (الأسرع عالمياً) | 10 |
+| 🇩🇪 Germany (ألمانيا) | 8 |
+| 🇳🇱 Netherlands (هولندا) | 6 |
+| 🇬🇧 UK (بريطانيا) | 5 |
+| 🇫🇷 France (فرنسا) | 5 |
+| 🇹🇷 Turkey (تركيا) | 5 |
+| 🇺🇸 USA (أمريكا) | 5 |
+| 🇸🇬 Singapore (سنغافورة) | 4 |
 
 ---
 
 ## English Overview
 
-Auto-updating V2Ray / Hiddify subscription prioritizing Egypt, Saudi Arabia, Gulf neighbors, and high-speed global servers. Refreshed hourly via GitHub Actions.
+Lean, encrypted-only V2Ray / Hiddify subscription prioritizing Egypt, Saudi Arabia, UAE, and top stable global hubs. Refreshed every **30 minutes** via GitHub Actions.
 
 - **Main subscription:** `https://raw.githubusercontent.com/pirlokhaled/fast-vpn-sub/main/sub.txt`
-- **Base64 subscription:** `https://raw.githubusercontent.com/pirlokhaled/fast-vpn-sub/main/sub_base64.txt`
 - **Egypt only:** `https://raw.githubusercontent.com/pirlokhaled/fast-vpn-sub/main/countries/egypt.txt`
 - **Saudi Arabia only:** `https://raw.githubusercontent.com/pirlokhaled/fast-vpn-sub/main/countries/saudi.txt`
-- **Check mode:** TCP reachability probed and sorted by protocol rank + lowest latency.
+- **Base64 subscription:** `https://raw.githubusercontent.com/pirlokhaled/fast-vpn-sub/main/sub_base64.txt`
+- **Quality gate:** Encrypted-only (Reality / TLS / Hysteria2), filtered via 0xRadikal `secure`/`fast`, plus two-round TCP stability check.
 
 > **Security note:** Public free servers are best for general browsing and apps. Avoid using them for sensitive banking or password logins.
